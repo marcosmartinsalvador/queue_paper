@@ -1,0 +1,30 @@
+name: lean
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lean:
+    name: The proof is accepted by the checker
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lean and Mathlib
+        run: ./setup.sh
+      - name: Run the checker
+        run: |
+          export PATH="$HOME/.elan/bin:$PATH"
+          tools/check_lean.sh queue_paper
+      - name: Check again with a checker that is not Lean's own
+        run: LEAN_NUM_THREADS=2 scripts/second_checker.sh queue_paper
