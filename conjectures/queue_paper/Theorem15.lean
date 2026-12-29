@@ -133,7 +133,7 @@ theorem treewidth_le {G : SimpleGraph V} {k : ℕ} (T : TreeDecomposition G)
 theorem theorem_1_5 [Finite V] (G : SimpleGraph V) {k : ℕ} (h : treewidth G ≤ k) :
     stackNumber G ≤ k + 1 := by
   obtain ⟨T, hT⟩ := treewidth_spec G
-  exact stackNumber_le (by omega)
+  exact stackNumber_le
     (hasStackLayout_of_decomposition T fun t => (hT t).trans (by omega))
 
 end QueuePaper

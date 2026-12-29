@@ -322,7 +322,7 @@ theorem theorem_1_6 [Finite V] (G : SimpleGraph V) (hs : 2 ≤ stackNumber G) :
       (∀ {v w : V} (h : G.Adj v w), S.count h = 2 * Nat.clog 2 (stackNumber G) - 2) ∧
       HasStackLayout G' 3 := by
   classical
-  obtain ⟨_, o, col, hcol⟩ := stackNumber_spec G
+  obtain ⟨o, col, hcol⟩ := (hasStackLayout_iff (by omega)).mp (stackNumber_spec G)
   have : Fintype V := Fintype.ofFinite _
   let e := (Fintype.orderIsoFinOfCardEq V rfl).symm
   obtain ⟨d, hd⟩ : ∃ d, Nat.clog 2 (stackNumber G) = d + 1 :=

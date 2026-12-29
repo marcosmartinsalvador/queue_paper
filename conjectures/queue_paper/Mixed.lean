@@ -16,7 +16,7 @@ open SimpleGraph Three
 variable {V : Type} {G : SimpleGraph V}
 
 /-- A mixed layout, with the vertices numbered from `0` to `n - 1`. -/
-theorem mixed_numbered [Finite V] {s q : ℕ} (H : HasMixedLayout G s q) :
+theorem mixed_numbered [Finite V] {s q : ℕ} (hsq : 1 ≤ s + q) (H : HasMixedLayout G s q) :
     ∃ (n : ℕ) (rk : V → ℕ) (col : V → V → Fin s ⊕ Fin q), Function.Injective rk ∧
       (∀ v, rk v < n) ∧ (∀ v w, col v w = col w v) ∧
       (∀ v w v' w' i, G.Adj v w → G.Adj v' w' → col v w = .inl i → col v' w' = .inl i →
@@ -24,7 +24,7 @@ theorem mixed_numbered [Finite V] {s q : ℕ} (H : HasMixedLayout G s q) :
       (∀ v w v' w' j, G.Adj v w → G.Adj v' w' → col v w = .inr j → col v' w' = .inr j →
         ¬ (rk v < rk v' ∧ rk v' < rk w' ∧ rk w' < rk w)) := by
   classical
-  obtain ⟨o, col, hs, hq⟩ := H
+  obtain ⟨o, col, hs, hq⟩ := (hasMixedLayout_iff hsq).mp H
   have : Fintype V := Fintype.ofFinite _
   let e := (Fintype.orderIsoFinOfCardEq V rfl).symm
   have le : ∀ v w, (e v : ℕ) < e w → v < w := fun v w h => e.lt_iff_lt.mp h
@@ -52,7 +52,7 @@ theorem queues_to_stacks [Finite V] {s q : ℕ} (hsq : 1 ≤ s + q) (H : HasMixe
     ∃ (V' : Type) (_ : Finite V') (G' : SimpleGraph V') (S : Subdivision G G'),
       (∀ {v w : V} (h : G.Adj v w), S.count h ≤ 1) ∧ HasStackLayout G' (s + 2 * q) := by
   classical
-  obtain ⟨n, rk, col, inj, hn, csymm, nc, nq⟩ := mixed_numbered H
+  obtain ⟨n, rk, col, inj, hn, csymm, nc, nq⟩ := mixed_numbered hsq H
   -- the number of the queue plus one, and `0` for the stacks
   let qb (v w : V) : ℕ := (col v w).elim (fun _ => 0) (fun j => j.1 + 1)
   let h (v w : V) : ℕ := if qb v w ≠ 0 ∧ rk w < rk v then 1 else 0
@@ -173,11 +173,11 @@ theorem queues_to_stacks [Finite V] {s q : ℕ} (hsq : 1 ≤ s + q) (H : HasMixe
 
 /-- A graph with a mixed layout of `s` stacks and `q` queues has a subdivision with at most
 `2 (s + 2q)` subdivision vertices on each edge and a mixed 1-stack 1-queue layout. -/
-theorem to_one_one [Finite V] {s q : ℕ} (H : HasMixedLayout G s q) :
+theorem to_one_one [Finite V] {s q : ℕ} (hsq : 1 ≤ s + q) (H : HasMixedLayout G s q) :
     ∃ (V' : Type) (_ : Finite V') (G' : SimpleGraph V') (S : Subdivision G G'),
       (∀ {v w : V} (h : G.Adj v w), S.count h ≤ 2 * (s + 2 * q)) ∧ HasMixedLayout G' 1 1 := by
   classical
-  obtain ⟨n, rk, col, inj, hn, csymm, nc, nq⟩ := mixed_numbered H
+  obtain ⟨n, rk, col, inj, hn, csymm, nc, nq⟩ := mixed_numbered hsq H
   -- for a stack: its number, which is the block where its edges are drawn
   let st (v w : V) : ℕ := (col v w).elim (fun i => i.1) (fun _ => 0)
   -- for a queue: the block where its edges are drawn; `0` for the stacks
@@ -471,21 +471,27 @@ theorem mixed_equivalence : List.TFAE [
   tfae_have 1 → 3 := by
     rintro ⟨f, hf⟩
     exact ⟨(Finset.range (2 + 1)).sup f, fun V _ G h =>
-      (hf V G).trans (le_sup_range f (mixedNumber_le (by omega) h))⟩
+      (hf V G).trans (le_sup_range f (mixedNumber_le h))⟩
   tfae_have 2 → 1 := by
     rintro ⟨f, hf⟩
     refine ⟨fun m => (2 * (Finset.range (2 * m + 1)).sup f + 2) ^ (2 * 1), fun V _ G => ?_⟩
-    obtain ⟨h1, s, q, hsq, H⟩ := mixedNumber_spec G
+    obtain ⟨s, q, hsq, H⟩ := mixedNumber_spec G
+    rcases Nat.eq_zero_or_pos (mixedNumber G) with h0 | h1
+    · rw [queueNumber_eq_zero.mpr (mixedNumber_eq_zero.mp h0)]
+      exact Nat.zero_le _
     obtain ⟨V', _, G', S, hS, hG'⟩ := queues_to_stacks (by omega) H
     refine (lemma_1_4_nat S le_rfl hS).trans (Nat.pow_le_pow_left ?_ _)
     have := (hf V' G').trans (le_sup_range f (n := 2 * mixedNumber G)
-      ((stackNumber_le (by omega) hG').trans (by omega)))
+      ((stackNumber_le hG').trans (by omega)))
     omega
   tfae_have 3 → 1 := by
     rintro ⟨c, hc⟩
     refine ⟨fun m => (2 * c + 2) ^ (2 * (4 * m)), fun V _ G => ?_⟩
-    obtain ⟨h1, s, q, hsq, H⟩ := mixedNumber_spec G
-    obtain ⟨V', _, G', S, hS, hG'⟩ := to_one_one H
+    obtain ⟨s, q, hsq, H⟩ := mixedNumber_spec G
+    rcases Nat.eq_zero_or_pos (mixedNumber G) with h0 | h1
+    · rw [queueNumber_eq_zero.mpr (mixedNumber_eq_zero.mp h0)]
+      exact Nat.zero_le _
+    obtain ⟨V', _, G', S, hS, hG'⟩ := to_one_one (by omega) H
     refine (lemma_1_4_nat S (t := 4 * mixedNumber G) (by omega)
       (fun h => (hS h).trans (by omega))).trans (Nat.pow_le_pow_left ?_ _)
     have := hc V' G' hG'

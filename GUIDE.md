@@ -7,6 +7,7 @@ The files are in [conjectures/queue_paper](conjectures/queue_paper/).
 
 | Paper | Lean name | File |
 |---|---|---|
+| The three numbers are 0 exactly for graphs with no edges | `stackNumber_eq_zero`, `queueNumber_eq_zero`, `mixedNumber_eq_zero` | `Layout` |
 | Theorem 1.1 | `theorem_1_1` (choice of D: `choose_D`; the subdivision is bipartite: `Subdivision.isBipartite`) | `Theorem11` |
 | The equivalence before Corollary 1.2 (Katheder, Kaufmann, Pupyrev and Ueckerdt, Theorem 4) | `mixed_equivalence` | `Mixed` |
 | Corollary 1.2 | `corollary_1_2` | `Theorem11` |
@@ -42,6 +43,9 @@ The files are in [conjectures/queue_paper](conjectures/queue_paper/).
 
 ## Where the Lean is written differently
 
+- Lemma 2.1 is proved for every q, also q = 0. Its colours are the numbers less than 2q: queue i and the direction
+  of the edge give 2i or 2i + 1.
+- Lemma 1.4 and the equivalence before Corollary 1.2 treat graphs with no edges first, because they have queue-number 0.
 - A kept set is written as a set of depths instead of a set of left vertices. An active set never
   has two members of the same depth, so this is the same thing; `Node.kept_sets` proves it.
 - The predecessor of a pair is defined for every node and colour. It is used only for colours that

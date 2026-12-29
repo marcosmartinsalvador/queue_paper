@@ -62,13 +62,13 @@ section
 variable [LinearOrder V'] {q : ℕ} {col : Sym2 V' → Fin q}
 
 /-- One step along two edges in the same queue that point the same way keeps the order. -/
-theorem step_mono (hq : ∀ i, IsQueue (edgeClass G' col i)) {a b a' b' : V'}
+theorem step_mono (hq : ∀ i, IsQueue (colourClass G' col i)) {a b a' b' : V'}
     (h : G'.Adj a b) (h' : G'.Adj a' b') (hc : col s(a, b) = col s(a', b'))
     (hd : a < b ↔ a' < b') (lt : a < a') : b ≤ b' := by
   by_contra hb
   rw [not_le] at hb
-  have e1 : s(a, b) ∈ edgeClass G' col (col s(a, b)) := ⟨h, rfl⟩
-  have e2 : s(a', b') ∈ edgeClass G' col (col s(a, b)) := ⟨h', hc.symm⟩
+  have e1 : s(a, b) ∈ colourClass G' col (col s(a, b)) := ⟨h, rfl⟩
+  have e2 : s(a', b') ∈ colourClass G' col (col s(a, b)) := ⟨h', hc.symm⟩
   by_cases hab : a < b
   · exact hq _ a b a' b' e1 e2 ⟨lt, hd.mp hab, hb⟩
   · have hba : b < a := lt_of_le_of_ne (not_lt.mp hab) h.ne.symm
@@ -76,7 +76,7 @@ theorem step_mono (hq : ∀ i, IsQueue (edgeClass G' col i)) {a b a' b' : V'}
 
 /-- Following two paths whose edges have the same queues and the same directions, the order of
 the first ends is kept up to the last ends. -/
-theorem path_mono (hq : ∀ i, IsQueue (edgeClass G' col i)) (S : Subdivision G G')
+theorem path_mono (hq : ∀ i, IsQueue (colourClass G' col i)) (S : Subdivision G G')
     {v w v' w' : V} (h : G.Adj v w) (h' : G.Adj v' w') (ne : s(v, w) ≠ s(v', w'))
     (hl : S.len h = S.len h')
     (hc : ∀ i < S.len h, col s(S.pt h i, S.pt h (i + 1)) = col s(S.pt h' i, S.pt h' (i + 1)))
@@ -100,7 +100,7 @@ theorem path_mono (hq : ∀ i, IsQueue (edgeClass G' col i)) (S : Subdivision G 
 
 /-- If every edge of `G` can be oriented and labelled so that the label determines the queues
 and directions along its path, then the labels are queues for `G`. -/
-theorem queue_of_labels (hq : ∀ i, IsQueue (edgeClass G' col i)) (S : Subdivision G G')
+theorem queue_of_labels (hq : ∀ i, IsQueue (colourClass G' col i)) (S : Subdivision G G')
     {κ : Type} [Fintype κ] [Nonempty κ] (lab : ∀ {v w : V}, G.Adj v w → κ → Prop)
     (cover : ∀ {v w : V} (h : G.Adj v w), ∃ c, lab h c ∨ lab h.symm c)
     (same : ∀ {v w v' w' : V} (h : G.Adj v w) (h' : G.Adj v' w') (c : κ), lab h c → lab h' c →
@@ -137,7 +137,7 @@ theorem queue_of_labels (hq : ∀ i, IsQueue (edgeClass G' col i)) (S : Subdivis
     · exact absurd (mono h'.symm h.symm c hl' hl ne2 h3) (not_le.mpr h1)
 
 /-- The general count: words of length at most `t + 1` over the pairs (queue, direction). -/
-theorem layout_words (hq : ∀ i, IsQueue (edgeClass G' col i)) (S : Subdivision G G') (t : ℕ)
+theorem layout_words (hq : ∀ i, IsQueue (colourClass G' col i)) (S : Subdivision G G') (t : ℕ)
     (ht : ∀ {v w : V} (h : G.Adj v w), S.len h ≤ t + 1) :
     HasQueueLayout G ((2 * q + 1) ^ (t + 1)) := by
   classical
@@ -171,7 +171,7 @@ theorem layout_words (hq : ∀ i, IsQueue (edgeClass G' col i)) (S : Subdivision
 
 /-- At most one subdivision vertex on each edge. The path is read in the direction in which its
 two queues are in order. -/
-theorem layout_one (hq : ∀ i, IsQueue (edgeClass G' col i)) (hq1 : 1 ≤ q) (S : Subdivision G G')
+theorem layout_one (hq : ∀ i, IsQueue (colourClass G' col i)) (hq1 : 1 ≤ q) (S : Subdivision G G')
     (ht : ∀ {v w : V} (h : G.Adj v w), S.len h ≤ 2) :
     HasQueueLayout G (q + (q + 1).choose 2 * 4) := by
   classical
@@ -242,14 +242,27 @@ theorem lemma_1_4 [Finite V] [Finite V'] (S : Subdivision G G') {t : ℕ} (ht : 
     unfold Subdivision.count at this
     unfold Subdivision.len
     omega
-  obtain ⟨hq1, hq2⟩ := queueNumber_spec G'
+  -- a graph without edges has queue-number 0
+  rcases Set.eq_empty_or_nonempty G.edgeSet with hG | ⟨e, he⟩
+  · have h1 : (2 : ℝ) ^ (2 * 1) ≤ 2 ^ (2 * t) := pow_le_pow_right₀ (by norm_num) (by omega)
+    have h2 : (2 : ℝ) ^ (2 * t) ≤ (2 * queueNumber G' + 2) ^ (2 * t) :=
+      pow_le_pow_left₀ (by norm_num) (by linarith [Nat.cast_nonneg (α := ℝ) (queueNumber G')]) _
+    have h3 := h1.trans h2
+    generalize (2 * (queueNumber G' : ℝ) + 2) ^ (2 * t) = a at h3 ⊢
+    rw [queueNumber_eq_zero.mpr hG]
+    norm_num at h3 ⊢
+    linarith
+  have hq1 : 1 ≤ queueNumber G' := by
+    induction e using Sym2.ind with
+    | _ a b => exact one_le_queueNumber (S.pt_adj he (S.len_pos he))
+  have hq2 := queueNumber_spec G'
   generalize queueNumber G' = q at hq1 hq2 ⊢
-  obtain ⟨o, col, hcol⟩ := hq2
+  obtain ⟨o, col, hcol⟩ := (hasQueueLayout_iff hq1).mp hq2
   suffices h : 2 * (queueNumber G + 1) ≤ (2 * q + 2) ^ (2 * t) by
     have h' : (2 : ℝ) * (queueNumber G + 1) ≤ (2 * q + 2) ^ (2 * t) := by exact_mod_cast h
     linarith
   rcases (by omega : t = 1 ∨ 2 ≤ t) with rfl | ht2
-  · have h := queueNumber_le (by omega) (layout_one hcol hq1 S hlen)
+  · have h := queueNumber_le (layout_one hcol hq1 S hlen)
     have e : (q + 1).choose 2 * 2 = (q + 1) * q := by
       rw [Nat.choose_two_right, Nat.div_mul_cancel]
       · simp
@@ -257,7 +270,7 @@ theorem lemma_1_4 [Finite V] [Finite V'] (S : Subdivision G G') {t : ℕ} (ht : 
     have : (2 * q + 2) ^ (2 * 1) = 4 * (q + 1) * q + 4 * q + 4 := by ring
     rw [this]
     nlinarith
-  · have h := queueNumber_le (Nat.one_le_pow _ _ (by omega)) (layout_words hcol S t hlen)
+  · have h := queueNumber_le (layout_words hcol S t hlen)
     have h1 : (2 * q + 1) ^ (t + 1) ≤ (2 * q + 2) ^ (t + 1) := Nat.pow_le_pow_left (by omega) _
     have h2 : (2 * q + 2) ^ (t + 1) * 4 ≤ (2 * q + 2) ^ (2 * t) := by
       calc (2 * q + 2) ^ (t + 1) * 4 ≤ (2 * q + 2) ^ (t + 1) * (2 * q + 2) :=
