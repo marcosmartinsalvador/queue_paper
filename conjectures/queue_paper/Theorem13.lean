@@ -62,14 +62,15 @@ theorem theorem_2_3 {D : ℕ} (hD : 1 ≤ D) [LinearOrder (Left D)] [LinearOrder
 /-- **Theorem 1.3**, the lower bound on the queue-number. -/
 theorem queueNumber_GD_ge {D : ℕ} (hD : 1 ≤ D) :
     (2 : ℝ) ^ ((D : ℤ) - 2) ≤ queueNumber (GD D) := by
-  obtain ⟨hq, layout⟩ := queueNumber_spec (GD D)
-  generalize queueNumber (GD D) = q at hq layout ⊢
-  obtain ⟨_, _, φ, mono⟩ := lemma_2_1 layout
+  have layout := queueNumber_spec (GD D)
+  generalize queueNumber (GD D) = q at layout ⊢
+  obtain ⟨_, _, φ, mono, few⟩ := lemma_2_1 layout
   have h1 := theorem_2_3 hD φ mono
   have h2 : (usedColours (Edge D) φ).ncard ≤ q * 2 := by
-    refine (Set.ncard_le_ncard (Set.subset_univ _)).trans ?_
-    rw [Set.ncard_univ, Nat.card_eq_fintype_card]
-    simp
+    have : usedColours (Edge D) φ ⊆ (Finset.range (q * 2) : Set ℕ) := by
+      rintro _ ⟨x, y, h, rfl⟩
+      simpa [mul_comm] using few x y h
+    simpa using Set.ncard_le_ncard this (Finset.finite_toSet _)
   have h3 : ((2 ^ (D - 1) : ℕ) : ℝ) ≤ (q * 2 : ℕ) := by exact_mod_cast h1.trans h2
   obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le' hD
   have e : (2 : ℝ) ^ (((d + 1 : ℕ) : ℤ) - 2) = 2 ^ d / 2 := by

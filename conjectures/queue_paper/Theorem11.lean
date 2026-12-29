@@ -181,7 +181,7 @@ theorem theorem_1_1 (q : ℕ) : ∃ (V : Type) (_ : Finite V) (G : SimpleGraph V
     unfold Subdivision.count at this
     unfold Subdivision.len at pos ⊢
     omega
-  · exact stackNumber_le (by norm_num) layout
+  · exact stackNumber_le layout
   · by_contra! hq
     have h5 := lemma_1_4 S (t := 2 * m - 2) (by omega) fun h => (count h).le
     have hq' : (queueNumber G' : ℝ) ≤ q := by exact_mod_cast hq

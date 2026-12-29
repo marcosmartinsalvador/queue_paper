@@ -28,36 +28,37 @@ def IsStack [LinearOrder V] (S : Set (Sym2 V)) : Prop :=
 def IsQueue [LinearOrder V] (S : Set (Sym2 V)) : Prop :=
   ∀ a b c d : V, s(a, b) ∈ S → s(c, d) ∈ S → ¬ (a < c ∧ c < d ∧ d < b)
 
-/-- The edges of `G` that are given colour `i`. -/
-def edgeClass (G : SimpleGraph V) {ι : Type} (col : Sym2 V → ι) (i : ι) : Set (Sym2 V) :=
-  {e | e ∈ G.edgeSet ∧ col e = i}
+/-- The edges of `G` that are given colour `i`, for a colouring of the edges of `G`. -/
+def edgeClass (G : SimpleGraph V) {ι : Type} (col : G.edgeSet → ι) (i : ι) : Set (Sym2 V) :=
+  {e | ∃ h : e ∈ G.edgeSet, col ⟨e, h⟩ = i}
 
 /-- `G` has a `k`-stack layout: a linear order of the vertices and a partition of the
-edges into at most `k` stacks. -/
+edges into at most `k` stacks. Here `k = 0` is allowed: only the edges are given colours, so a
+graph has a `0`-stack layout exactly when it has no edges. -/
 def HasStackLayout (G : SimpleGraph V) (k : ℕ) : Prop :=
-  ∃ (_ : LinearOrder V) (col : Sym2 V → Fin k), ∀ i, IsStack (edgeClass G col i)
+  ∃ (_ : LinearOrder V) (col : G.edgeSet → Fin k), ∀ i, IsStack (edgeClass G col i)
 
 /-- `G` has a `k`-queue layout: a linear order of the vertices and a partition of the
-edges into at most `k` queues. -/
+edges into at most `k` queues. Again `k = 0` is allowed. -/
 def HasQueueLayout (G : SimpleGraph V) (k : ℕ) : Prop :=
-  ∃ (_ : LinearOrder V) (col : Sym2 V → Fin k), ∀ i, IsQueue (edgeClass G col i)
+  ∃ (_ : LinearOrder V) (col : G.edgeSet → Fin k), ∀ i, IsQueue (edgeClass G col i)
 
 /-- `G` has a mixed layout with at most `s` stacks and at most `q` queues. -/
 def HasMixedLayout (G : SimpleGraph V) (s q : ℕ) : Prop :=
-  ∃ (_ : LinearOrder V) (col : Sym2 V → Fin s ⊕ Fin q),
+  ∃ (_ : LinearOrder V) (col : G.edgeSet → Fin s ⊕ Fin q),
     (∀ i, IsStack (edgeClass G col (.inl i))) ∧ ∀ i, IsQueue (edgeClass G col (.inr i))
 
-/-- The stack-number `sn(G)`: the least `k ≥ 1` such that `G` has a `k`-stack layout. -/
+/-- The stack-number `sn(G)`: the least `k ≥ 0` such that `G` has a `k`-stack layout. -/
 noncomputable def stackNumber (G : SimpleGraph V) : ℕ :=
-  sInf {k | 1 ≤ k ∧ HasStackLayout G k}
+  sInf {k | HasStackLayout G k}
 
-/-- The queue-number `qn(G)`: the least `k ≥ 1` such that `G` has a `k`-queue layout. -/
+/-- The queue-number `qn(G)`: the least `k ≥ 0` such that `G` has a `k`-queue layout. -/
 noncomputable def queueNumber (G : SimpleGraph V) : ℕ :=
-  sInf {k | 1 ≤ k ∧ HasQueueLayout G k}
+  sInf {k | HasQueueLayout G k}
 
 /-- The mixed number: the least total number of stacks and queues in a mixed layout. -/
 noncomputable def mixedNumber (G : SimpleGraph V) : ℕ :=
-  sInf {k | 1 ≤ k ∧ ∃ s q, s + q = k ∧ HasMixedLayout G s q}
+  sInf {k | ∃ s q, s + q = k ∧ HasMixedLayout G s q}
 
 end Layouts
 
@@ -205,6 +206,13 @@ def GD (D : ℕ) : SimpleGraph (Left D ⊕ Right D) := bipartiteGraph (Edge D)
 `2 ^ (D - 2)` is a real number, equal to `1/2` for `D = 1`, so the exponent is an integer.
 `Nat.clog 2 n` is the logarithm of `n` to base 2, rounded up. -/
 
+/-- The convention of Section 1 for `k = 0`: the graphs with stack-number `0`, queue-number `0`
+or mixed number `0` are the graphs without edges. -/
+def ZeroIffNoEdges : Prop :=
+  ∀ (V : Type) [Finite V] (G : SimpleGraph V),
+    (stackNumber G = 0 ↔ G.edgeSet = ∅) ∧ (queueNumber G = 0 ↔ G.edgeSet = ∅) ∧
+    (mixedNumber G = 0 ↔ G.edgeSet = ∅)
+
 /-- Theorem 1.1. -/
 def Theorem_1_1 : Prop :=
   ∀ q : ℕ, ∃ (V : Type) (_ : Finite V) (G : SimpleGraph V),
@@ -258,10 +266,12 @@ def Theorem_1_6 : Prop :=
       (∀ (v w : V) (h : G.Adj v w), S.count h = 2 * Nat.clog 2 (stackNumber G) - 2) ∧
       HasStackLayout G' 3
 
-/-- Lemma 2.1 (Pemmaraju), with the `2q` pairs of a queue and a direction as colours. -/
+/-- Lemma 2.1 (Pemmaraju), for every `q ≥ 0`. The colours of the edges are numbers less than
+`2q`. -/
 def Lemma_2_1 : Prop :=
-  ∀ (X Y : Type) (E : X → Y → Prop) (q : ℕ), 1 ≤ q → HasQueueLayout (bipartiteGraph E) q →
-    ∃ (_ : LinearOrder X) (_ : LinearOrder Y) (φ : X → Y → Fin q × Bool), IsMonotone E φ
+  ∀ (X Y : Type) (E : X → Y → Prop) (q : ℕ), HasQueueLayout (bipartiteGraph E) q →
+    ∃ (_ : LinearOrder X) (_ : LinearOrder Y) (φ : X → Y → ℕ),
+      IsMonotone E φ ∧ ∀ x y, E x y → φ x y < 2 * q
 
 /-- Lemma 2.2. -/
 def Lemma_2_2 : Prop :=
@@ -302,10 +312,10 @@ def FinalLowerBound : Prop :=
 end QueuePaper
 
 open QueuePaper in
-/-- All numbered statements of Sections 1, 2 and 4, and the known results on graphs that the proofs
-use.
+/-- All numbered statements of Sections 1, 2 and 4, the known results on graphs that the proofs
+use, and the convention for graphs without edges.
 (The lemmas of Section 3 are steps of the proof of Theorem 2.3; they are in the proof files.) -/
 def Claim : Prop :=
-  Theorem_1_1 ∧ MixedEquivalence ∧ Corollary_1_2 ∧ Theorem_1_3 ∧ Inequality_1 ∧
+  ZeroIffNoEdges ∧ Theorem_1_1 ∧ MixedEquivalence ∧ Corollary_1_2 ∧ Theorem_1_3 ∧ Inequality_1 ∧
   NoPolynomialBound ∧ Lemma_1_4 ∧ Theorem_1_5 ∧ Theorem_1_6 ∧ Lemma_2_1 ∧ Lemma_2_2 ∧
   Theorem_2_3 ∧ Lemma_2_4 ∧ Proposition_4_1 ∧ Proposition_4_2 ∧ FinalLowerBound

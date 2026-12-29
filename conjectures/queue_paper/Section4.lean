@@ -68,7 +68,7 @@ theorem proposition_4_1 (D : ℕ) : queueNumber (GD D) ≤ 2 ^ D := by
   have h := HasQueueLayout.of_rel (G := GD D) (ι := Fin (2 ^ D)) pos inj
     (fun i a b => R i a b ∨ R i b a) (fun i a b => Or.symm) ?_ ?_
   · rw [Fintype.card_fin] at h
-    exact queueNumber_le hL h
+    exact queueNumber_le h
   · have hdepth : ∀ u : P D, ∃ i : Fin (2 ^ D), u.depth = i + 1 := by
       intro u
       have h1 := u.depth_pos
